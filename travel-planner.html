@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Мой путешественник</title>
+<meta name="claude:search" content="Личный планировщик самостоятельного путешествия для телефона. Четыре раздела: маршрут из остановок с переездами и ссылкой на карту, бюджет с итогами по городам и тратами в тенге, лирах и риалах, брони (билеты, отели), чек-листы перед поездкой. Данные хранятся на устройстве. Похоже на трэвел-трекер или тревел-планер.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Путешествие">
+<meta name="theme-color" content="#0f766e">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7480;--ac:#0f766e;--acx:#fff;--bd:#e3e6ea;--bad:#c2410c;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1e2327;--tx:#eceff1;--mu:#98a2ad;--ac:#2dd4bf;--acx:#06201d;--bd:#2d343a;--bad:#fb923c}}
+:root[data-theme="dark"]{--bg:#14171a;--card:#1e2327;--tx:#eceff1;--mu:#98a2ad;--ac:#2dd4bf;--acx:#06201d;--bd:#2d343a;--bad:#fb923c}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:12px 12px 90px}
+h1{font-size:20px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;margin-bottom:8px}.row>*{flex:1;min-width:0}
+input,select,button{font:inherit;font-size:16px;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%}
+button.pri{background:var(--ac);color:var(--acx);border:0;font-weight:600}
+button.x{width:auto;background:none;border:0;color:var(--mu);padding:4px 8px}
+label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px}
+.stat b{display:block;font-size:20px}.stat span{font-size:12px;color:var(--mu)}
+.bad{color:var(--bad)}
+.item{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bd)}
+.item:first-child{border-top:0}.item .m{flex:1;min-width:0}.item small{color:var(--mu);display:block}
+.item input[type=checkbox]{width:22px;height:22px;flex:none}
+.done{text-decoration:line-through;color:var(--mu)}
+h3{font-size:14px;margin:0 0 6px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{border:0;border-radius:0;background:none;padding:14px 4px;color:var(--mu)}
+nav button.on{color:var(--ac);font-weight:700}
+.empty{color:var(--mu);text-align:center;padding:12px}
+nav button{font-size:13px}a.l{color:var(--ac);font-size:14px;text-decoration:none}
+</style>
+</head>
+<body>
+<h1 id="ttl">Мой путешественник</h1>
+<div id="v"></div>
+<nav><button data-t="r">🗺 Маршрут</button><button data-t="b">💰 Бюджет</button><button data-t="k">🎫 Брони</button><button data-t="c">✅ Списки</button></nav>
+<script>
+var K='traveler-v1',CATS=['Жильё','Транспорт','Еда','Развлечения','Другое'];
+var DEF=[['Документы','Паспорт (срок действия)'],['Документы','Виза или разрешение'],['Документы','Билеты'],['Документы','Бронь жилья'],['Документы','Страховка'],
+['Перед выездом','Валюта или карта'],['Перед выездом','Сим-карта или роуминг'],['Перед выездом','Офлайн-карты'],['Перед выездом','Предупредить банк'],['Перед выездом','Копии документов в телефоне'],
+['Вещи','Зарядки и павербанк'],['Вещи','Адаптер для розетки'],['Вещи','Лекарства'],['Вещи','Одежда по погоде'],['Вещи','Гигиена']];
+var S=null,tab='r';
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!S.chk){S={budget:0,days:7,cur:'₸',route:[],exp:[],chk:DEF.map(function(x){return{g:x[0],t:x[1],d:0}})}}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function e(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function n(x){return Math.round(x).toLocaleString('ru-RU')}
+function $(i){return document.getElementById(i)}
+function fd(s){var p=s.split('-');return p.length==3?p[2]+'.'+p[1]:s}
+function go(t){tab=t;document.querySelectorAll('nav button').forEach(function(b){b.className=b.dataset.t==t?'on':''});render()}
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){go(b.dataset.t)}});
+
+function render(){$('v').innerHTML=tab=='r'?rRoute():tab=='b'?rBudget():rChk();window.scrollTo(0,0)}
+
+function rRoute(){
+ var r=S.route.map(function(x,i){return{x:x,i:i}}).sort(function(a,b){return a.x.d<b.x.d?-1:1});
+ var h='<div class="card"><div class="row"><div><label>Дата</label><input type="date" id="rd" value="'+today()+'"></div><div><label>Город / место</label><input id="rc" placeholder="Например, Стамбул"></div></div>'+
+ '<label>План на день</label><input id="rp" placeholder="Что посмотреть, где ночуем"><div style="height:8px"></div><button class="pri" onclick="addR()">Добавить день</button></div>';
+ if(!r.length)return h+'<div class="empty">Маршрут пока пуст</div>';
+ h+='<div class="card">'+r.map(function(o,k){return'<div class="item"><div class="m"><b>День '+(k+1)+' · '+e(fd(o.x.d))+' · '+e(o.x.c)+'</b>'+(o.x.p?'<small>'+e(o.x.p)+'</small>':'')+'</div><button class="x" onclick="delR('+o.i+')">✕</button></div>'}).join('')+'</div>';
+ return h}
+function addR(){var c=$('rc').value.trim();if(!c)return;S.route.push({d:$('rd').value||today(),c:c,p:$('rp').value.trim()});save();render()}
+function delR(i){S.route.splice(i,1);save();render()}
+
+function rBudget(){
+ var sp=S.exp.reduce(function(a,x){return a+x.a},0),left=S.budget-sp,lim=S.days>0?S.budget/S.days:0;
+ var td=S.exp.filter(function(x){return x.d==today()}).reduce(function(a,x){return a+x.a},0);
+ var c=S.cur;
+ var h='<div class="card"><div class="row"><div><label>Бюджет поездки</label><input type="number" inputmode="decimal" id="sb" value="'+(S.budget||'')+'" onchange="setB()"></div><div><label>Дней</label><input type="number" inputmode="numeric" id="sdn" value="'+S.days+'" onchange="setB()"></div><div><label>Валюта</label><input id="sc" value="'+e(c)+'" onchange="setB()"></div></div></div>'+
+ '<div class="grid"><div class="stat"><span>Потрачено</span><b>'+n(sp)+' '+e(c)+'</b></div><div class="stat"><span>Остаток</span><b class="'+(left<0?'bad':'')+'">'+n(left)+' '+e(c)+'</b></div>'+
+ '<div class="stat"><span>Лимит на день</span><b>'+n(lim)+' '+e(c)+'</b></div><div class="stat"><span>Сегодня</span><b class="'+(lim&&td>lim?'bad':'')+'">'+n(td)+' '+e(c)+'</b></div></div>'+
+ '<div class="card"><div class="row"><div><label>Сумма</label><input type="number" inputmode="decimal" id="ea"></div><div><label>Категория</label><select id="ec">'+CATS.map(function(x){return'<option>'+x+'</option>'}).join('')+'</select></div></div>'+
+ '<div class="row"><div><label>Дата</label><input type="date" id="ed" value="'+today()+'"></div><div><label>Заметка</label><input id="en"></div></div><button class="pri" onclick="addE()">Добавить трату</button></div>';
+ if(!S.exp.length)return h+'<div class="empty">Трат пока нет</div>';
+ var bc={};S.exp.forEach(function(x){bc[x.c]=(bc[x.c]||0)+x.a});
+ h+='<div class="card"><h3>По категориям</h3>'+Object.keys(bc).map(function(k){return'<div class="item"><div class="m">'+e(k)+'</div><b>'+n(bc[k])+' '+e(c)+'</b></div>'}).join('')+'</div>';
+ var l=S.exp.map(function(x,i){return{x:x,i:i}}).sort(function(a,b){return a.x.d<b.x.d?1:-1});
+ h+='<div class="card"><h3>Траты</h3>'+l.map(function(o){return'<div class="item"><div class="m"><b>'+n(o.x.a)+' '+e(c)+'</b> · '+e(o.x.c)+'<small>'+e(fd(o.x.d))+(o.x.n?' · '+e(o.x.n):'')+'</small></div><button class="x" onclick="delE('+o.i+')">✕</button></div>'}).join('')+'</div>';
+ return h}
+function setB(){S.budget=parseFloat($('sb').value)||0;S.days=parseInt($('sdn').value)||1;S.cur=$('sc').value.trim()||'₸';save();render()}
+function addE(){var a=parseFloat($('ea').value);if(!a)return;S.exp.push({a:a,c:$('ec').value,d:$('ed').value||today(),n:$('en').value.trim()});save();render()}
+function delE(i){S.exp.splice(i,1);save();render()}
+
+function rChk(){
+ var gs=[];S.chk.forEach(function(x){if(gs.indexOf(x.g)<0)gs.push(x.g)});
+ var tot=S.chk.length,dn=S.chk.filter(function(x){return x.d}).length;
+ var h='<div class="stat" style="margin-bottom:12px"><span>Готово</span><b>'+dn+' из '+tot+'</b></div>'+
+ '<div class="card"><div class="row"><div><label>Список</label><input id="cg" list="gl" placeholder="Документы"><datalist id="gl">'+gs.map(function(g){return'<option value="'+e(g)+'">'}).join('')+'</datalist></div><div><label>Пункт</label><input id="ct"></div></div><button class="pri" onclick="addC()">Добавить пункт</button></div>';
+ gs.forEach(function(g){h+='<div class="card"><h3>'+e(g)+'</h3>'+S.chk.map(function(x,i){return x.g==g?'<div class="item"><input type="checkbox" '+(x.d?'checked':'')+' onchange="tgC('+i+')"><div class="m '+(x.d?'done':'')+'">'+e(x.t)+'</div><button class="x" onclick="delC('+i+')">✕</button></div>':''}).join('')+'</div>'});
+ return h}
+function addC(){var t=$('ct').value.trim(),g=$('cg').value.trim()||'Другое';if(!t)return;S.chk.push({g:g,t:t,d:0});save();render()}
+function tgC(i){S.chk[i].d=S.chk[i].d?0:1;save();render()}
+function delC(i){S.chk.splice(i,1);save();render()}
+if(!S.rates)S.rates={TRY:0,SAR:0};if(!S.book)S.book=[];if(!S.trip)S.trip={country:'',city:'',from:'',to:''};S.cur='₸';
+S.exp.forEach(function(x){if(x.k==null){x.k=x.a;x.cu='₸'}});
+var CU=['₸','TRY','SAR'];
+function rate(c){return c=='₸'?1:(S.rates[c]||0)}
+function render(){$('v').innerHTML=tab=='r'?rTrip():tab=='b'?rBudget():tab=='k'?rBook():rChk();window.scrollTo(0,0)}
+
+function rRoute(){
+ var r=S.route.map(function(x,i){return{x:x,i:i}}).sort(function(a,b){return a.x.d<b.x.d?-1:1});
+ var h='<div class="card"><div class="row"><div><label>Дата</label><input type="date" id="rd" value="'+today()+'"></div><div><label>Город</label><input id="rc" placeholder="Стамбул"></div></div>'+
+ '<div class="row"><div><label>Место для карты</label><input id="rm" placeholder="Айя-София"></div><div><label>План на день</label><input id="rp"></div></div><button class="pri" onclick="addR()">Добавить день</button></div>';
+ if(!r.length)return h+'<div class="empty">Маршрут пока пуст</div>';
+ return h+'<div class="card">'+r.map(function(o,k){var q=encodeURIComponent((o.x.m?o.x.m+' ':'')+o.x.c);return'<div class="item"><div class="m"><b>День '+(k+1)+' · '+e(fd(o.x.d))+' · '+e(o.x.c)+'</b>'+(o.x.m?'<small>'+e(o.x.m)+'</small>':'')+(o.x.p?'<small>'+e(o.x.p)+'</small>':'')+'<a class="l" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query='+q+'">📍 На карте</a></div><button class="x" onclick="delR('+o.i+')">✕</button></div>'}).join('')+'</div>'}
+function addR(){var c=$('rc').value.trim();if(!c)return;S.route.push({d:$('rd').value||today(),c:c,m:$('rm').value.trim(),p:$('rp').value.trim()});save();render()}
+
+function rBudget(){
+ var sp=S.exp.reduce(function(a,x){return a+x.k},0)+trTot(),left=S.budget-sp,lim=S.days>0?S.budget/S.days:0;
+ var td=S.exp.filter(function(x){return x.d==today()}).reduce(function(a,x){return a+x.k},0);
+ var h='<div class="card"><div class="row"><div><label>Бюджет, ₸</label><input type="number" inputmode="decimal" id="sb" value="'+(S.budget||'')+'" onchange="setB()"></div><div><label>Дней</label><input type="number" inputmode="numeric" id="sdn" value="'+S.days+'" onchange="setB()"></div></div>'+
+ '</div>'+ratesCard()+''+
+ '<div class="grid"><div class="stat"><span>Потрачено</span><b>'+n(sp)+' ₸</b></div><div class="stat"><span>Остаток</span><b class="'+(left<0?'bad':'')+'">'+n(left)+' ₸</b></div>'+
+ '<div class="stat"><span>Лимит на день</span><b>'+n(lim)+' ₸</b></div><div class="stat"><span>Сегодня</span><b class="'+(lim&&td>lim?'bad':'')+'">'+n(td)+' ₸</b></div></div>'+
+ '<div class="card"><div class="row"><div><label>Сумма</label><input type="number" inputmode="decimal" id="ea"></div><div><label>Валюта</label><select id="eu">'+curOpts(S.base)+'</select></div></div>'+
+ '<div class="row"><div><label>Категория</label><select id="ec">'+CATS.map(function(x){return'<option>'+x+'</option>'}).join('')+'</select></div><div><label>Дата</label><input type="date" id="ed" value="'+today()+'"></div></div>'+
+ '<label>Город</label><select id="es">'+stopOpts()+'</select><label>Заметка</label><input id="en"><div id="em" class="bad"></div><div style="height:8px"></div><button class="pri" onclick="addE()">Добавить трату</button></div>';
+ if(!S.exp.length)return h+'<div class="empty">Трат пока нет</div>';
+ var bc={};S.exp.forEach(function(x){bc[x.c]=(bc[x.c]||0)+x.k});
+ h+='<div class="card"><h3>По категориям</h3>'+Object.keys(bc).map(function(k){return'<div class="item"><div class="m">'+e(k)+'</div><b>'+n(bc[k])+' ₸</b></div>'}).join('')+'</div>';
+ var l=S.exp.map(function(x,i){return{x:x,i:i}}).sort(function(a,b){return a.x.d<b.x.d?1:-1});
+ return h+'<div class="card"><h3>Траты</h3>'+l.map(function(o){return'<div class="item"><div class="m"><b>'+n(o.x.k)+' ₸</b> · '+e(o.x.c)+'<small>'+(o.x.s?e(stName(o.x.s))+' · ':'')+e(fd(o.x.d))+(o.x.cu!=S.base?' · '+n(o.x.a)+' '+cc(o.x.cu):'')+(o.x.n?' · '+e(o.x.n):'')+'</small></div><button class="x" onclick="delE('+o.i+')">✕</button></div>'}).join('')+'</div>'}
+function setB(){S.budget=parseFloat($('sb').value)||0;S.days=parseInt($('sdn').value)||1;S.rates.TRY=parseFloat($('rt').value)||0;S.rates.SAR=parseFloat($('rs').value)||0;save();render()}
+function addE(){var a=parseFloat($('ea').value),u=$('eu').value;if(!a)return;var r=rate(u);if(!r){$('em').textContent='Сначала укажи курс для '+u;return}S.exp.push({a:a,cu:u,k:a*r,c:$('ec').value,d:$('ed').value||today(),n:$('en').value.trim()});save();render()}
+
+function dd(a,b){if(!a||!b)return 0;var k=Math.round((new Date(b)-new Date(a))/864e5)+1;return k>0?k:0}
+function rTrip(){var t=S.trip,d=dd(t.from,t.to);
+ return '<div class="card"><h3>Поездка</h3><div class="row"><div><label>Страна</label><input id="tk" value="'+e(t.country)+'" onchange="setT()"></div><div><label>Город</label><input id="tg" value="'+e(t.city)+'" onchange="setT()"></div></div>'+
+ '<div class="row"><div><label>С</label><input type="date" id="tf" value="'+t.from+'" onchange="setT()"></div><div><label>До</label><input type="date" id="tt" value="'+t.to+'" onchange="setT()"></div></div>'+(d?'<small style="color:var(--mu)">'+d+' дн.</small>':'')+'</div>'}
+function setT(){S.trip={country:$('tk').value.trim(),city:$('tg').value.trim(),from:$('tf').value,to:$('tt').value};var d=dd(S.trip.from,S.trip.to);if(d)S.days=d;save();render()}
+var GEO={'Турция':['Стамбул','Анталья','Анкара','Гёреме (Каппадокия)','Измир','Бодрум'],'Саудовская Аравия':['Эр-Рияд','Джидда','Мекка','Медина','Аль-Ула'],'ОАЭ':['Дубай','Абу-Даби','Шарджа'],'Казахстан':['Алматы','Астана','Шымкент','Актау'],'Узбекистан':['Ташкент','Самарканд','Бухара','Хива'],'Кыргызстан':['Бишкек','Чолпон-Ата','Ош'],'Грузия':['Тбилиси','Батуми','Кутаиси'],'Армения':['Ереван','Гюмри'],'Азербайджан':['Баку','Шеки'],'Египет':['Каир','Шарм-эль-Шейх','Хургада'],'Иордания':['Амман','Петра','Акаба'],'Таиланд':['Бангкок','Пхукет','Чиангмай','Паттайя'],'Вьетнам':['Ханой','Хошимин','Нячанг','Дананг'],'Индонезия':['Бали','Джакарта'],'Малайзия':['Куала-Лумпур','Пенанг'],'Сингапур':['Сингапур'],'Китай':['Пекин','Шанхай','Гуанчжоу'],'Япония':['Токио','Киото','Осака'],'Южная Корея':['Сеул','Пусан'],'Индия':['Дели','Гоа','Мумбаи'],'Шри-Ланка':['Коломбо','Канди'],'Мальдивы':['Мале'],'Италия':['Рим','Милан','Венеция','Флоренция'],'Испания':['Мадрид','Барселона','Севилья'],'Франция':['Париж','Ницца','Лион'],'Германия':['Берлин','Мюнхен','Гамбург'],'Чехия':['Прага'],'Греция':['Афины','Крит','Салоники'],'Великобритания':['Лондон','Эдинбург'],'Черногория':['Будва','Котор'],'Сербия':['Белград'],'Португалия':['Лиссабон','Порту'],'Нидерланды':['Амстердам'],'Австрия':['Вена','Зальцбург'],'Швейцария':['Цюрих','Женева'],'США':['Нью-Йорк','Лос-Анджелес','Майами'],'Марокко':['Марракеш','Касабланка'],'Россия':['Москва','Санкт-Петербург']};
+function opts(a,sv,ph,ol){return'<option value="">'+ph+'</option>'+a.map(function(x){return'<option'+(x==sv?' selected':'')+'>'+e(x)+'</option>'}).join('')+'<option value="__o"'+(sv=='__o'?' selected':'')+'>'+ol+'</option>'}
+function rTrip(){var t=S.trip,d=dd(t.from,t.to),cs=Object.keys(GEO).sort(function(a,b){return a.localeCompare(b,'ru')}),cl=GEO[t.country]||[];
+ if(t.country&&!GEO[t.country]&&!t.oc)t.oc=true;
+ if(!t.oc&&t.city&&cl.length&&cl.indexOf(t.city)<0)t.ot=true;
+ var h='<div class="card"><h3>Поездка</h3><div class="row"><div><label>Страна</label><select id="tk" onchange="setC()">'+opts(cs,t.oc?'__o':t.country,'Выбрать','Другая страна…')+'</select></div>'+
+ '<div><label>Город</label>'+(cl.length&&!t.oc?'<select id="tg" onchange="setG()">'+opts(cl,t.ot?'__o':t.city,'Выбрать','Другой город…')+'</select>':'<select disabled><option>'+(t.oc?'Впиши ниже':'Сначала страна')+'</option></select>')+'</div></div>';
+ if(t.oc||t.ot)h+='<div class="row">'+(t.oc?'<div><label>Страна</label><input id="tko" value="'+e(t.country)+'" onchange="setT2()"></div>':'')+'<div><label>Город</label><input id="tgo" value="'+e(t.city)+'" onchange="setT2()"></div></div>';
+ h+='<div class="row"><div><label>С</label><input type="date" id="tf" value="'+t.from+'" onchange="setD()"></div><div><label>До</label><input type="date" id="tt" min="'+t.from+'" value="'+t.to+'" onchange="setD()"></div></div>';
+ return h+(d?'<small style="color:var(--mu)">'+d+' дн.</small>':'')+'</div>'}
+function setC(){var v=$('tk').value;S.trip.oc=v=='__o';S.trip.country=v=='__o'?'':v;S.trip.city='';S.trip.ot=false;save();render()}
+function setG(){var v=$('tg').value;S.trip.ot=v=='__o';S.trip.city=v=='__o'?'':v;save();render()}
+function setT2(){if($('tko'))S.trip.country=$('tko').value.trim();if($('tgo'))S.trip.city=$('tgo').value.trim();save()}
+function setD(){var t=S.trip;t.from=$('tf').value;t.to=$('tt').value;if(t.from&&t.to&&t.to<t.from)t.to=t.from;var d=dd(t.from,t.to);if(d)S.days=d;save();render()}
+var D={co:'',cx:'',ci:'',cy:'',a:'',d:'',tr:'Самолёт',p:'',cu:'₸'};
+if(!S.stops)S.stops=[];
+function render(){$('v').innerHTML=tab=='r'?rStops():tab=='b'?citySum()+rBudget():tab=='k'?rBook():rChk();if(window._lt!==tab){window.scrollTo(0,0);window._lt=tab}}
+function syncD(){var m={sk:'co',tko:'cx',sg:'ci',tgo:'cy',sa:'a',sd:'d',st:'tr',sp:'p',su:'cu'};for(var i in m){var x=$(i);if(x)D[m[i]]=x.value}}
+function selC(){syncD();D.ci='';render()}
+function selG(){syncD();render()}
+function lbl(s){return s.ci+(s.a?' ('+fd(s.a)+')':'')}
+function stName(id){var s=S.stops.filter(function(x){return x.id==id})[0];return s?lbl(s):''}
+function stopOpts(){return'<option value="">Без города</option>'+S.stops.map(function(s){return'<option value="'+s.id+'">'+e(lbl(s))+'</option>'}).join('')}
+function trTot(){return S.stops.reduce(function(a,s){return a+(s.tk||0)},0)}
+function nights(s){return s.a&&s.d?Math.max(0,Math.round((new Date(s.d)-new Date(s.a))/864e5)):0}
+function rStops(){
+ var cs=Object.keys(GEO).sort(function(a,b){return a.localeCompare(b,'ru')}),oc=D.co=='__o',ot=D.ci=='__o',cl=GEO[D.co]||[];
+ var h='<div class="card"><h3>Добавить остановку</h3><div class="row"><div><label>Страна</label><select id="sk" onchange="selC()">'+opts(cs,D.co,'Выбрать','Другая страна…')+'</select></div><div><label>Город</label>'+(cl.length?'<select id="sg" onchange="selG()">'+opts(cl,D.ci,'Выбрать','Другой город…')+'</select>':'<select disabled><option>'+(oc?'Впиши ниже':'Сначала страна')+'</option></select>')+'</div></div>';
+ if(oc||ot)h+='<div class="row">'+(oc?'<div><label>Страна</label><input id="tko" value="'+e(D.cx)+'"></div>':'')+'<div><label>Город</label><input id="tgo" value="'+e(D.cy)+'"></div></div>';
+ h+='<div class="row"><div><label>Прибытие</label><input type="date" id="sa" value="'+D.a+'"></div><div><label>Отъезд</label><input type="date" id="sd" min="'+D.a+'" value="'+D.d+'"></div></div>'+
+ '<div class="row"><div><label>Как добрался</label><select id="st">'+['Самолёт','Поезд','Автобус','Авто','Паром','—'].map(function(x){return'<option'+(x==D.tr?' selected':'')+'>'+x+'</option>'}).join('')+'</select></div><div><label>Стоимость переезда</label><div class="row" style="margin:0"><input type="number" inputmode="decimal" id="sp" value="'+D.p+'"><select id="su">'+curOpts(D.cu)+'</select></div></div></div>'+
+ '<div id="sm" class="bad"></div><div style="height:8px"></div><button class="pri" onclick="addS()">Добавить остановку</button></div>';
+ if(!S.stops.length)return h+'<div class="empty">Остановок пока нет. Начни с города вылета.</div>';
+ var A=S.stops.map(function(s){return s.a}).filter(Boolean).sort(),Z=S.stops.map(function(s){return s.d||s.a}).filter(Boolean).sort();
+ h+='<div class="card"><h3>Маршрут'+(A.length?' · '+fd(A[0])+'–'+fd(Z[Z.length-1])+' · '+dd(A[0],Z[Z.length-1])+' дн.':'')+'</h3>'+S.stops.map(function(s,i){return'<div class="item"><div class="m"><b>'+(i+1)+'. '+e(s.ci)+', '+e(s.co)+'</b><small>'+(s.a?e(fd(s.a)):'')+(s.d?' – '+e(fd(s.d)):'')+(nights(s)?' · '+nights(s)+' ноч.':'')+'</small>'+(i&&s.tr!='—'?'<small>Переезд: '+e(s.tr)+(s.tk?' · '+n(s.tk)+' ₸':'')+'</small>':'')+'</div><button class="x" onclick="mvS('+i+','+(i-1)+')">↑</button><button class="x" onclick="mvS('+i+','+(i+1)+')">↓</button><button class="x" onclick="delS('+i+')">✕</button></div>'}).join('');
+ if(S.stops.length>1)h+='<a class="l" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/'+S.stops.map(function(s){return encodeURIComponent(s.ci+', '+s.co)}).join('/')+'">📍 Весь маршрут на карте</a>';
+ return h+'</div>'}
+function addS(){syncD();var oc=D.co=='__o',co=oc?D.cx.trim():D.co,ci=(oc||D.ci=='__o')?D.cy.trim():D.ci;
+ if(!co||!ci){$('sm').textContent='Выбери страну и город';return}
+ var p=parseFloat(D.p)||0,r=rate(D.cu);if(p&&!r){$('sm').textContent='Сначала укажи курс для '+D.cu+' в разделе «Бюджет»';return}
+ S.stops.push({id:Date.now(),co:co,ci:ci,a:D.a,d:D.d,tr:D.tr,tp:p,tc:D.cu,tk:p*r});
+ D.ci='';D.cy='';D.a=D.d||D.a;D.d='';D.p='';fin()}
+function fin(){var A=S.stops.map(function(s){return s.a}).filter(Boolean).sort(),Z=S.stops.map(function(s){return s.d||s.a}).filter(Boolean).sort();var k=A.length?dd(A[0],Z[Z.length-1]):0;if(k)S.days=k;save();render()}
+function delS(i){S.stops.splice(i,1);fin()}
+function mvS(i,j){if(j<0||j>=S.stops.length)return;var t=S.stops[i];S.stops[i]=S.stops[j];S.stops[j]=t;fin()}
+function citySum(){
+ if(!S.stops.length&&!S.exp.length)return'';
+ var ids=S.stops.map(function(s){return s.id}),sum=function(l){return l.reduce(function(a,x){return a+x.k},0)};
+ var h='<div class="card"><h3>Итог поездки</h3>'+S.stops.map(function(s){var ex=sum(S.exp.filter(function(x){return x.s==s.id}));return'<div class="item"><div class="m">'+e(lbl(s))+(s.tk?'<small>переезд '+n(s.tk)+' ₸</small>':'')+'</div><b>'+n(ex+(s.tk||0))+' ₸</b></div>'}).join('');
+ var fr=sum(S.exp.filter(function(x){return ids.indexOf(x.s)<0}));
+ if(fr)h+='<div class="item"><div class="m">Без города</div><b>'+n(fr)+' ₸</b></div>';
+ return h+'<div class="item"><div class="m"><b>Всего за поездку</b></div><b>'+n(sum(S.exp)+trTot())+' ₸</b></div></div>'}
+function addE(){var a=parseFloat($('ea').value),u=$('eu').value;if(!a)return;var r=rate(u);if(!r){$('em').textContent='Сначала укажи курс для '+u;return}S.exp.push({a:a,cu:u,k:a*r,c:$('ec').value,d:$('ed').value||today(),n:$('en').value.trim(),s:+$('es').value||0});save();render()}
+function addK(){var t=$('bn').value.trim();if(!t)return;S.book.push({t:$('bt').value,n:t,d:$('bd').value||today(),tm:$('btm').value,no:$('bno').value.trim(),nt:$('bnt').value.trim(),s:+$('bs').value||0});save();render()}
+var CURS='AED|Дирхам ОАЭ;AFN|Афгани;ALL|Албанский лек;AMD|Армянский драм;ANG|Антильский гульден;AOA|Кванза;ARS|Аргентинское песо;AUD|Австралийский доллар;AWG|Арубанский флорин;AZN|Азербайджанский манат;BAM|Конвертируемая марка;BBD|Барбадосский доллар;BDT|Така;BGN|Болгарский лев;BHD|Бахрейнский динар;BIF|Франк Бурунди;BMD|Бермудский доллар;BND|Брунейский доллар;BOB|Боливиано;BRL|Бразильский реал;BSD|Багамский доллар;BTN|Нгултрум;BWP|Пула;BYN|Белорусский рубль;BZD|Белизский доллар;CAD|Канадский доллар;CDF|Конголезский франк;CHF|Швейцарский франк;CLP|Чилийское песо;CNY|Китайский юань;COP|Колумбийское песо;CRC|Коста-риканский колон;CUP|Кубинское песо;CVE|Эскудо Кабо-Верде;CZK|Чешская крона;DJF|Франк Джибути;DKK|Датская крона;DOP|Доминиканское песо;DZD|Алжирский динар;EGP|Египетский фунт;ERN|Накфа;ETB|Быр;EUR|Евро;FJD|Доллар Фиджи;GBP|Фунт стерлингов;GEL|Грузинский лари;GHS|Седи;GIP|Гибралтарский фунт;GMD|Даласи;GNF|Гвинейский франк;GTQ|Кетсаль;GYD|Гайанский доллар;HKD|Гонконгский доллар;HNL|Лемпира;HTG|Гурд;HUF|Форинт;IDR|Рупия (Индонезия);ILS|Шекель;INR|Индийская рупия;IQD|Иракский динар;IRR|Иранский риал;ISK|Исландская крона;JMD|Ямайский доллар;JOD|Иорданский динар;JPY|Иена;KES|Кенийский шиллинг;KGS|Кыргызский сом;KHR|Риель;KMF|Франк Комор;KPW|Северокорейская вона;KRW|Южнокорейская вона;KWD|Кувейтский динар;KYD|Доллар Каймановых о-вов;LAK|Кип;LBP|Ливанский фунт;LKR|Шри-ланкийская рупия;LRD|Либерийский доллар;LSL|Лоти;LYD|Ливийский динар;MAD|Марокканский дирхам;MDL|Молдавский лей;MGA|Ариари;MKD|Македонский денар;MMK|Кьят;MNT|Тугрик;MOP|Патака;MRU|Угия;MUR|Маврикийская рупия;MVR|Руфия;MWK|Квача (Малави);MXN|Мексиканское песо;MYR|Ринггит;MZN|Метикал;NAD|Доллар Намибии;NGN|Найра;NIO|Кордоба;NOK|Норвежская крона;NPR|Непальская рупия;NZD|Новозеландский доллар;OMR|Оманский риал;PAB|Бальбоа;PEN|Соль;PGK|Кина;PHP|Филиппинское песо;PKR|Пакистанская рупия;PLN|Злотый;PYG|Гуарани;QAR|Катарский риал;RON|Румынский лей;RSD|Сербский динар;RUB|Российский рубль;RWF|Франк Руанды;SAR|Саудовский риал;SBD|Доллар Соломоновых о-вов;SCR|Сейшельская рупия;SDG|Суданский фунт;SEK|Шведская крона;SGD|Сингапурский доллар;SLE|Леоне;SOS|Сомалийский шиллинг;SRD|Суринамский доллар;SSP|Южносуданский фунт;STN|Добра;SYP|Сирийский фунт;SZL|Лилангени;THB|Бат;TJS|Сомони;TMT|Туркменский манат;TND|Тунисский динар;TOP|Паанга;TRY|Турецкая лира;TTD|Доллар Тринидада и Тобаго;TWD|Новый тайваньский доллар;TZS|Танзанийский шиллинг;UAH|Гривна;UGX|Угандийский шиллинг;USD|Доллар США;UYU|Уругвайское песо;UZS|Узбекский сум;VES|Боливар;VND|Донг;VUV|Вату;WST|Тала;XAF|Франк КФА (Центр. Африка);XOF|Франк КФА (Зап. Африка);XPF|Франк КФП;YER|Йеменский риал;ZAR|Рэнд;ZMW|Квача (Замбия);ZWL|Доллар Зимбабве'.split(';').map(function(s){return s.split('|')});
+var PIN=['TRY','SAR','USD','EUR','AED','RUB'];
+var ALL=[['₸','Казахстанский тенге (KZT)']].concat(PIN.map(function(p){return CURS.filter(function(c){return c[0]==p})[0]}),CURS.filter(function(c){return PIN.indexOf(c[0])<0}));
+function curOpts(sel,rt){var l=rt?ALL.slice(1):ALL;return(rt?'<option value="">Выбрать</option>':'')+l.map(function(c){return'<option value="'+c[0]+'"'+(c[0]==sel?' selected':'')+'>'+e(c[0])+' — '+e(c[1])+'</option>'}).join('')}
+function rKeys(){return Object.keys(S.rates).filter(function(k){return S.rates[k]})}
+function ratesCard(){
+ return'<div class="card"><h3>Курсы к тенге</h3><div class="row"><div><label>Валюта</label><select id="rc">'+curOpts('',1)+'</select></div><div><label>₸ за 1 единицу</label><input type="number" inputmode="decimal" id="rv"></div></div><button class="pri" onclick="setRate()">Сохранить курс</button>'+
+ rKeys().map(function(k,i){return'<div class="item"><div class="m">1 '+e(k)+' = '+S.rates[k]+' ₸</div><button class="x" onclick="delRate('+i+')">✕</button></div>'}).join('')+'</div>'}
+function setRate(){var c=$('rc').value,v=parseFloat($('rv').value);if(!c||!v)return;S.rates[c]=v;save();render()}
+function delRate(i){delete S.rates[rKeys()[i]];save();render()}
+function setB(){S.budget=parseFloat($('sb').value)||0;S.days=parseInt($('sdn').value)||1;save();render()}
+if(!S.base)S.base='₸';if(!S.rb){S.rb={};S.rb['₸']=S.rates||{}}
+D.cu=S.base;
+function bs(){return S.base}
+function cc(c){return c=='₸'?'KZT':c}
+function R(){return S.rb[S.base]||(S.rb[S.base]={})}
+function rate(c){return c==S.base?1:(R()[c]||0)}
+function reprice(){S.exp.forEach(function(x){var r=rate(x.cu);x.k=r?x.a*r:0});S.stops.forEach(function(s){if(s.tp){var r=rate(s.tc);s.tk=r?s.tp*r:0}})}
+reprice();
+function curOpts(sel,rt){var l=rt?ALL.filter(function(c){return c[0]!=S.base}):ALL;return(rt?'<option value="">Выбрать</option>':'')+l.map(function(c){return'<option value="'+c[0]+'"'+(c[0]==sel?' selected':'')+'>'+e(c[0])+' — '+e(c[1])+'</option>'}).join('')}
+function rKeys(){var r=R();return Object.keys(r).filter(function(k){return r[k]})}
+function ratesCard(){
+ return'<div class="card"><h3>Основная валюта</h3><select id="bc" onchange="setBase()">'+curOpts(S.base)+'</select><div style="height:12px"></div><h3>Курсы к '+e(bs())+'</h3><div class="row"><div><label>Валюта</label><select id="rc">'+curOpts('',1)+'</select></div><div><label>'+e(bs())+' за 1 единицу</label><input type="number" inputmode="decimal" id="rv"></div></div><button class="pri" onclick="setRate()">Сохранить курс</button>'+
+ rKeys().map(function(k,i){return'<div class="item"><div class="m">1 '+e(cc(k))+' = '+R()[k]+' '+e(bs())+'</div><button class="x" onclick="delRate('+i+')">✕</button></div>'}).join('')+'</div>'}
+function setRate(){var c=$('rc').value,v=parseFloat($('rv').value);if(!c||!v)return;R()[c]=v;reprice();save();render()}
+function delRate(i){delete R()[rKeys()[i]];reprice();save();render()}
+function setBase(){S.base=$('bc').value;D.cu=S.base;reprice();save();render()}
+function warn(){var m={};S.exp.forEach(function(x){if(x.cu!=S.base&&!rate(x.cu))m[x.cu]=1});S.stops.forEach(function(s){if(s.tp&&s.tc!=S.base&&!rate(s.tc))m[s.tc]=1});var k=Object.keys(m).map(cc);return k.length?'<div class="card bad">Нет курса к '+e(bs())+' для: '+e(k.join(', '))+'. Эти суммы пока не учтены.</div>':''}
+function render(){var h=tab=='r'?rStops():tab=='b'?citySum()+warn()+rBudget():tab=='k'?rBook():rChk();$('v').innerHTML=h.split(' ₸').join(' '+S.base);if(window._lt!==tab){window.scrollTo(0,0);window._lt=tab}}
+(function(){try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d');x.fillStyle='#0f766e';x.fillRect(0,0,180,180);x.font='110px serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🧳',90,98);var l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.appendChild(l)}catch(e){}})();
+function rBackup(){return'<div class="card"><h3>Резервная копия</h3><label>Нажми «Показать и скопировать» и сохрани текст в заметках. Чтобы восстановить, вставь его сюда и нажми «Восстановить»: текущие данные будут заменены.</label><textarea id="bk" rows="4" style="width:100%;font:12px monospace;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px"></textarea><div class="row" style="margin-top:8px"><button onclick="bkOut()">Показать и скопировать</button><button class="pri" onclick="bkIn()">Восстановить</button></div><div id="bm"></div></div>'}
+function bkOut(){var t=$('bk');t.value=JSON.stringify(S);t.select();var ok=false;try{ok=document.execCommand('copy')}catch(x){}$('bm').textContent=ok?'Скопировано':'Выдели текст и скопируй вручную'}
+function bkIn(){try{var o=JSON.parse($('bk').value);if(!o||!o.exp||!o.chk)throw 0;S=o;if(!S.stops)S.stops=[];if(!S.book)S.book=[];if(!S.base)S.base='₸';if(!S.rb){S.rb={};S.rb['₸']=S.rates||{}}D.cu=S.base;reprice();save();render()}catch(x){$('bm').textContent='Не получилось: проверь, что вставлен весь текст'}}
+function render(){var h=tab=='r'?rStops():tab=='b'?citySum()+warn()+rBudget():tab=='k'?rBook():rChk()+rBackup();$('v').innerHTML=h.split(' ₸').join(' '+S.base);if(window._lt!==tab){window.scrollTo(0,0);window._lt=tab}}
+var BT=['Билет','Отель','Трансфер','Другое'];
+function rBook(){
+ var b=S.book.map(function(x,i){return{x:x,i:i}}).sort(function(a,c){return(a.x.d+(a.x.tm||''))<(c.x.d+(c.x.tm||''))?-1:1});
+ var h='<div class="card"><div class="row"><div><label>Тип</label><select id="bt">'+BT.map(function(x){return'<option>'+x+'</option>'}).join('')+'</select></div><div><label>Название</label><input id="bn" placeholder="Алматы — Стамбул"></div></div>'+
+ '<div class="row"><div><label>Дата</label><input type="date" id="bd" value="'+today()+'"></div><div><label>Время</label><input type="time" id="btm"></div></div>'+
+ '<label>Город</label><select id="bs">'+stopOpts()+'</select><div class="row"><div><label>Номер брони</label><input id="bno"></div><div><label>Заметка</label><input id="bnt" placeholder="Заезд после 14:00"></div></div><button class="pri" onclick="addK()">Добавить бронь</button></div>';
+ if(!b.length)return h+'<div class="empty">Броней пока нет</div>';
+ return h+'<div class="card">'+b.map(function(o){var x=o.x;return'<div class="item"><div class="m"><b>'+e(x.t)+' · '+e(x.n)+'</b><small>'+(x.s?e(stName(x.s))+' · ':'')+e(fd(x.d))+(x.tm?' '+e(x.tm):'')+(x.no?' · № '+e(x.no):'')+'</small>'+(x.nt?'<small>'+e(x.nt)+'</small>':'')+'</div><button class="x" onclick="delK('+o.i+')">✕</button></div>'}).join('')+'</div>'}
+function addK(){var t=$('bn').value.trim();if(!t)return;S.book.push({t:$('bt').value,n:t,d:$('bd').value||today(),tm:$('btm').value,no:$('bno').value.trim(),nt:$('bnt').value.trim()});save();render()}
+function delK(i){S.book.splice(i,1);save();render()}
+go('r');
+</script>
+</body>
+</html>
